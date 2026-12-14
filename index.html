@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}</style>
+</head>
+<body>
+<title>Penjadwal ujian</title>
+<meta name="claude:search" content="Alat web untuk menyusun jadwal ujian dengan pewarnaan graf. Mata kuliah yang punya mahasiswa sama dipisah ke sesi berbeda. Pilih mata kuliah untuk ditandai, lalu lihat graf berwarna dan daftar sesi ujian. Tampil terang atau gelap, nyaman di layar komputer dan HP.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Tata letak: dua kolom di layar lebar (mata kuliah di kiri, graf dan jadwal di kanan), satu kolom di HP. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --fg: #161a22;
+  --muted: #5c6475;
+  --line: #dfe3ea;
+  --accent: #3b4cca;
+  --accent-fg: #ffffff;
+  --edge: #2a2433;
+  --mark: #0097b2;
+  --mark-soft: #e0f5f9;
+  --ink: #1a1a1a;
+  --s1: #ffcc99;
+  --s2: #c7a6f5;
+  --s3: #ff5c93;
+  --s4: #8fd6a8;
+  --s5: #f5e07a;
+  --s6: #8cc4f2;
+  --font-head: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12141a;
+    --surface: #1b1e27;
+    --fg: #eceef3;
+    --muted: #9aa2b4;
+    --line: #2c3040;
+    --accent: #8f9cff;
+    --accent-fg: #12141a;
+    --edge: #b9b3c9;
+    --mark: #22e3ff;
+    --mark-soft: #12323a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12141a;
+  --surface: #1b1e27;
+  --fg: #eceef3;
+  --muted: #9aa2b4;
+  --line: #2c3040;
+  --accent: #8f9cff;
+  --accent-fg: #12141a;
+  --edge: #b9b3c9;
+  --mark: #22e3ff;
+  --mark-soft: #12323a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 20px; }
+h1, h2 { font-family: var(--font-head); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.15; }
+h2 { font-size: 1.05rem; }
+header { text-align: center; }
+.sub { color: var(--muted); margin: 6px auto 0; max-width: 62ch; }
+
+.stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.stat b { color: var(--fg); font-variant-numeric: tabular-nums; }
+
+.grid { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.col { display: grid; gap: 20px; min-width: 0; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+
+.list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 2px solid transparent;
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  min-height: 48px;
+}
+.item:hover { border-color: var(--line); }
+.item[aria-pressed="true"] { border-color: var(--mark); background: var(--mark-soft); }
+.item:focus-visible, .btn:focus-visible, .node:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.no { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.nm { min-width: 0; }
+.nm strong { display: block; font-weight: 600; }
+.nm span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--edge); }
+
+.btn {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 12px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); }
+.btn[disabled] { opacity: .45; cursor: default; }
+
+.graph { width: 100%; height: auto; display: block; }
+.graph .lbl { font-family: var(--font-head); font-weight: 700; font-size: 19px; fill: var(--ink); pointer-events: none; }
+.graph .node { cursor: pointer; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 2px solid var(--edge); }
+.legend .ring { background: transparent; border-color: var(--mark); }
+
+.sessions { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.sesi { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.sesi-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-family: var(--font-head); font-weight: 700; }
+.sesi ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.sesi li { overflow-wrap: anywhere; }
+.sesi li.on { color: var(--mark); font-weight: 600; }
+.sesi li small { color: var(--muted); font-weight: 400; }
+
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 500; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.scroll { overflow-x: auto; }
+
+.theme { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); }
+</style>
+
+<main class="wrap">
+  <header>
+    <h1>Penjadwal ujian</h1>
+    <p class="sub">Mata kuliah yang punya mahasiswa sama tidak boleh diujikan bersamaan. Graf di bawah mewarnai tiap mata kuliah agar yang bentrok mendapat sesi berbeda.</p>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <section class="panel" aria-labelledby="h-matkul">
+        <div class="panel-head">
+          <h2 id="h-matkul">Mata kuliah</h2>
+          <button class="btn" id="reset" type="button">Hapus tanda</button>
+        </div>
+        <p class="hint">Ketuk mata kuliah untuk menandainya. Tanda muncul di graf dan jadwal.</p>
+        <ul class="list" id="daftar"></ul>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel" aria-labelledby="h-graf">
+        <div class="panel-head"><h2 id="h-graf">Graf bentrok</h2></div>
+        <svg class="graph" id="graf" viewBox="0 0 640 420" role="img" aria-label="Graf mata kuliah yang bentrok"></svg>
+        <div class="legend" id="legenda"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-jadwal">
+        <div class="panel-head"><h2 id="h-jadwal">Jadwal ujian</h2></div>
+        <div class="sessions" id="jadwal"></div>
+      </section>    </div>
+  </div>
+</main>
+
+<script>
+// ===== Data: peserta hanya dipakai untuk menentukan bentrok, tidak ditampilkan di halaman =====
+const matkul = {
+  MD: "Matematika Diskrit",
+  KAL: "Kalkulus",
+  ALG: "Algoritma",
+  BD: "Basis Data",
+  FIS: "Fisika",
+  JAR: "Jaringan",
+};
+const peserta = {
+  MD: ["Mhs1", "Mhs2"],
+  KAL: ["Mhs1", "Mhs3"],
+  ALG: ["Mhs1", "Mhs2", "Mhs4"],
+  BD: ["Mhs4", "Mhs5"],
+  FIS: ["Mhs3"],
+  JAR: ["Mhs4", "Mhs5"],
+};
+// Posisi simpul pada graf (x, y); y naik ke atas seperti pada gambar asli
+const pos = {
+  MD: [-1.5, -0.4],
+  KAL: [-0.7, 0.8],
+  FIS: [0.6, 1.2],
+  ALG: [0.1, -0.4],
+  BD: [1.1, 0.4],
+  JAR: [1.1, -0.8],
+};
+
+// ===== Logika (sama dengan kode Python) =====
+const kode = Object.keys(matkul);
+const adj = {};
+kode.forEach((k) => (adj[k] = new Set()));
+const sisi = [];
+for (let i = 0; i < kode.length; i++) {
+  for (let j = i + 1; j < kode.length; j++) {
+    const u = kode[i], v = kode[j];
+    if (peserta[u].some((m) => peserta[v].includes(m))) {
+      adj[u].add(v);
+      adj[v].add(u);
+      sisi.push([u, v]);
+    }
+  }
+}
+
+// Urutkan derajat terbesar, lalu warnai satu sesi demi satu
+const urut = [...kode].sort((a, b) => adj[b].size - adj[a].size);
+const warna = {};
+let jumlahSesi = 1;
+while (Object.keys(warna).length < urut.length) {
+  const awal = urut.find((v) => !(v in warna));
+  warna[awal] = jumlahSesi;
+  while (true) {
+    const kandidat = urut.filter(
+      (v) => !(v in warna) && ![...adj[v]].some((t) => warna[t] === jumlahSesi)
+    );
+    if (!kandidat.length) break;
+    warna[kandidat[0]] = jumlahSesi;
+  }
+  if (Object.keys(warna).length < urut.length) jumlahSesi++;
+}
+
+// ===== Tampilan =====
+const ditandai = new Set();
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const warnaSesi = (n) => `var(--s${((n - 1) % 6) + 1})`;
+
+function toggle(k) {
+  ditandai.has(k) ? ditandai.delete(k) : ditandai.add(k);
+  render();
+}
+
+function titik(k) {
+  const [x, y] = pos[k];
+  return [60 + ((x + 1.5) / 2.6) * 520, 60 + ((1.2 - y) / 2.0) * 300];
+}
+
+function render() {
+  $("stats").innerHTML =
+    `<span class="stat"><b>${kode.length}</b> mata kuliah</span>` +
+    `<span class="stat"><b>${sisi.length}</b> pasangan bentrok</span>` +
+    `<span class="stat"><b>${jumlahSesi}</b> sesi ujian</span>` +
+    `<span class="stat"><b>${ditandai.size}</b> ditandai</span>`;
+
+  $("reset").disabled = ditandai.size === 0;
+
+  $("daftar").innerHTML = kode
+    .map(
+      (k, i) => `<li><button type="button" class="item" data-k="${k}" aria-pressed="${ditandai.has(k)}">
+        <span class="no">${i + 1}</span>
+        <span class="nm"><strong>${esc(matkul[k])}</strong><span>${k}</span></span>
+        <span class="dot" style="background:${warnaSesi(warna[k])}" title="Sesi ${warna[k]}"></span>
+      </button></li>`
+    )
+    .join("");
+
+  const garis = sisi
+    .map(([u, v]) => {
+      const [x1, y1] = titik(u), [x2, y2] = titik(v);
+      const on = ditandai.has(u) || ditandai.has(v);
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${on ? "var(--mark)" : "var(--edge)"}" stroke-width="${on ? 5 : 3}" stroke-linecap="round"/>`;
+    })
+    .join("");
+  const simpul = kode
+    .map((k) => {
+      const [x, y] = titik(k);
+      const on = ditandai.has(k);
+      return `<g class="node" data-k="${k}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc(matkul[k])}, sesi ${warna[k]}">
+        <circle cx="${x}" cy="${y}" r="38" fill="${warnaSesi(warna[k])}" stroke="${on ? "var(--mark)" : "var(--edge)"}" stroke-width="${on ? 6 : 3.5}"/>
+        <text class="lbl" x="${x}" y="${y + 7}" text-anchor="middle">${k}</text>
+      </g>`;
+    })
+    .join("");
+  $("graf").innerHTML = garis + simpul;
+
+  let leg = "";
+  for (let s = 1; s <= jumlahSesi; s++) leg += `<span><i style="background:${warnaSesi(s)}"></i>Sesi ${s}</span>`;
+  leg += `<span><i class="ring"></i>Ditandai</span>`;
+  $("legenda").innerHTML = leg;
+
+  let jad = "";
+  for (let s = 1; s <= jumlahSesi; s++) {
+    const isi = urut
+      .filter((v) => warna[v] === s)
+      .map((v) => (ditandai.has(v) ? `<li class="on">★ ${esc(matkul[v])} <small>(${v})</small></li>` : `<li>${esc(matkul[v])} <small>(${v})</small></li>`))
+      .join("");
+    jad += `<div class="sesi"><div class="sesi-top"><i class="dot" style="background:${warnaSesi(s)}"></i>Sesi ujian ke-${s}</div><ul>${isi}</ul></div>`;
+  }
+  $("jadwal").innerHTML = jad;
+}
+
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-k]");
+  if (el) toggle(el.dataset.k);
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".node")) {
+    e.preventDefault();
+    toggle(e.target.dataset.k);
+  }
+});
+$("reset").addEventListener("click", () => {
+  ditandai.clear();
+  render();
+});
+
+render();
+</script>
+
+</body>
+</html>
